@@ -27,7 +27,7 @@ const (
 )
 
 // Presets lists the preset names Preset accepts, in display order.
-var Presets = []string{"drums", "chromatic", "scale", "liveloops"}
+var Presets = []string{"drums", "chromatic", "scale", "push", "liveloops"}
 
 // drumNotes is the FingerDrum Labo layout, top row first. The centre 8x8 follows the MIDI Fighter 64:
 // each 4x4 block is 16 contiguous notes, one Ableton Drum Rack page (36-51 / 52-67 / 68-83 / 84-99).
@@ -58,13 +58,37 @@ func Drums() Layout {
 
 // Chromatic returns semitones rising from the bottom-left pad (note 24), left to right, then up.
 func Chromatic() Layout {
+	return fill(func(up, col int) int { return 24 + up*Cols + col })
+}
+
+// fill builds a layout from a note function of (rows above the bottom row, column). Notes outside
+// 0..127 become empty pads.
+func fill(note func(up, col int) int) Layout {
 	var l Layout
 	for r := range Rows {
 		for c := range Cols {
-			l[r][c] = noteOrNone(24 + (Rows-1-r)*Cols + c)
+			l[r][c] = noteOrNone(note(Rows-1-r, c))
 		}
 	}
 	return l
+}
+
+// lowestNote returns the note of the bottom-left pad for a root pitch class and an octave in Logic
+// naming (middle C is C3, note 60).
+func lowestNote(root, octave int) (int, error) {
+	if root < 0 || root > 11 {
+		return 0, fmt.Errorf("layout: root %d out of range 0..11", root)
+	}
+	lowest := 12*(octave+2) + root
+	if lowest < 0 || lowest > MaxNote {
+		return 0, fmt.Errorf("layout: octave %d with root %d puts the lowest note at %d, outside 0..%d", octave, root, lowest, MaxNote)
+	}
+	return lowest, nil
+}
+
+// scaleNote returns the note `degree` scale steps above lowest, counting the scale's own notes.
+func scaleNote(lowest int, intervals []int, degree int) int {
+	return lowest + 12*(degree/len(intervals)) + intervals[degree%len(intervals)]
 }
 
 // Scales maps scale names to their semitone intervals from the root.
@@ -77,6 +101,13 @@ var Scales = map[string][]int{
 	"majpent":    {0, 2, 4, 7, 9},
 	"minpent":    {0, 3, 5, 7, 10},
 	"blues":      {0, 3, 5, 6, 7, 10},
+
+	// The rest of Push's common scales, so the push preset can offer the same choices.
+	"lydian":       {0, 2, 4, 6, 7, 9, 11},
+	"phrygian":     {0, 1, 3, 5, 7, 8, 10},
+	"locrian":      {0, 1, 3, 5, 6, 8, 10},
+	"melodicminor": {0, 2, 3, 5, 7, 9, 11},
+	"wholetone":    {0, 2, 4, 6, 8, 10},
 }
 
 // ScaleNames returns the names in Scales, sorted.
@@ -99,32 +130,21 @@ const OctaveStep = 0
 // root is the pitch class (0 = C). octave uses Logic's naming, where middle C is C3 (note 60), so
 // the bottom-left pad is note 12*(octave+2)+root. Pads that would exceed MIDI note 127 are empty.
 func Scale(root int, intervals []int, octave int, rowStep int) (Layout, error) {
-	var l Layout
-	if root < 0 || root > 11 {
-		return l, fmt.Errorf("layout: root %d out of range 0..11", root)
-	}
 	if len(intervals) == 0 {
-		return l, fmt.Errorf("layout: scale has no intervals")
+		return Layout{}, fmt.Errorf("layout: scale has no intervals")
 	}
 	if rowStep < 0 {
-		return l, fmt.Errorf("layout: row step %d must be 0 (one octave) or more", rowStep)
+		return Layout{}, fmt.Errorf("layout: row step %d must be 0 (one octave) or more", rowStep)
 	}
-	lowest := 12*(octave+2) + root
-	if lowest < 0 || lowest > MaxNote {
-		return l, fmt.Errorf("layout: octave %d with root %d puts the lowest note at %d, outside 0..%d", octave, root, lowest, MaxNote)
+	lowest, err := lowestNote(root, octave)
+	if err != nil {
+		return Layout{}, err
 	}
 	step := rowStep
 	if step == OctaveStep {
 		step = len(intervals)
 	}
-	for r := range Rows {
-		for c := range Cols {
-			degree := (Rows-1-r)*step + c
-			note := lowest + 12*(degree/len(intervals)) + intervals[degree%len(intervals)]
-			l[r][c] = noteOrNone(note)
-		}
-	}
-	return l, nil
+	return fill(func(up, col int) int { return scaleNote(lowest, intervals, up*step+col) }), nil
 }
 
 // LiveLoops returns a Logic Pro Live Loops controller grid:
@@ -162,15 +182,21 @@ type PresetOptions struct {
 	Octave int
 	// RowStep is how many scale degrees each row up advances; OctaveStep means one octave.
 	RowStep int
+	// PushLayout is the push preset's row offset: Push4ths, Push3rds, or PushSequent.
+	PushLayout PushLayout
+	// PushHorizontal turns the push grid 90 degrees, as Push's Direction control does.
+	PushHorizontal bool
+	// PushChromatic plays every semitone instead of folding the grid to the scale.
+	PushChromatic bool
 }
 
-// DefaultPresetOptions are the scale parameters used when none are given: C minor pentatonic from
-// C1, three degrees per row.
+// DefaultPresetOptions are the parameters used when none are given. They match Push's own startup
+// state: C major, bottom-left pad C1, each row up a 4th (three scale degrees).
 func DefaultPresetOptions() PresetOptions {
-	return PresetOptions{Root: 0, Scale: "minpent", Octave: 1, RowStep: 3}
+	return PresetOptions{Root: 0, Scale: "major", Octave: 1, RowStep: 3, PushLayout: Push4ths}
 }
 
-// Preset builds the named preset. opts only affects "scale".
+// Preset builds the named preset. opts affects "scale" and "push".
 func Preset(name string, opts PresetOptions) (Layout, error) {
 	switch name {
 	case "drums":
@@ -185,6 +211,15 @@ func Preset(name string, opts PresetOptions) (Layout, error) {
 			return Layout{}, fmt.Errorf("layout: unknown scale %q (choose from %v)", opts.Scale, ScaleNames())
 		}
 		return Scale(opts.Root, intervals, opts.Octave, opts.RowStep)
+	case "push":
+		intervals, ok := Scales[opts.Scale]
+		if !ok {
+			return Layout{}, fmt.Errorf("layout: unknown scale %q (choose from %v)", opts.Scale, ScaleNames())
+		}
+		return Push(PushSpec{
+			Root: opts.Root, Intervals: intervals, Octave: opts.Octave,
+			Layout: opts.PushLayout, Horizontal: opts.PushHorizontal, Chromatic: opts.PushChromatic,
+		})
 	default:
 		return Layout{}, fmt.Errorf("layout: unknown preset %q (choose from %v)", name, slices.Clone(Presets))
 	}

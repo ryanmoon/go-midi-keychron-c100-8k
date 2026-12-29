@@ -29,13 +29,19 @@ PRESETS
   drums       FingerDrum Labo layout (MIDI Fighter 64 centre, Drum Rack pages)
   chromatic   semitones rising from the bottom-left pad
   scale       one scale across the board (see -root -scale -octave -step)
+  push        Ableton Push's melodic grid (see -push-* flags). The bottom-left 8x8
+              matches Push pad for pad; the outer pads extend the pattern
   liveloops   Logic Pro Live Loops grid: 8x8 cells, scene launch, track stop, utility
 
 WRITE FLAGS
   -root C       scale root: C C# D Eb E F F# G Ab A Bb B     (default C)
   -scale NAME   %s
+                                                                           (default major)
   -octave N     octave of the bottom-left pad, Logic naming (C3 = middle C) (default 1)
-  -step N|oct   scale degrees per row up, or "oct" for one octave          (default 3)
+  -step N|oct   scale layout only: scale degrees per row up, or "oct"      (default 3)
+  -push-layout  push only: 4ths | 3rds | sequent                           (default 4ths)
+  -push-horizontal  push only: turn the grid 90 degrees (rows advance by the offset)
+  -push-chromatic   push only: every semitone instead of folding to the scale
   -n            dry run: print the layouts and touch nothing
 
 With several presets, the top four pads of the right-hand column become layer
@@ -137,9 +143,12 @@ func runRead(ctx context.Context, args []string, out io.Writer) (err error) {
 func runWrite(ctx context.Context, args []string, out io.Writer) (err error) {
 	fs := flag.NewFlagSet("write", flag.ContinueOnError)
 	rootName := fs.String("root", "C", "scale root note")
-	scale := fs.String("scale", "minpent", "scale name")
+	scale := fs.String("scale", "major", "scale name")
 	octave := fs.Int("octave", 1, "octave of the bottom-left pad")
 	stepText := fs.String("step", "3", `scale degrees per row, or "oct"`)
+	pushLayout := fs.String("push-layout", string(layout.Push4ths), "push row offset: 4ths, 3rds, sequent")
+	pushHorizontal := fs.Bool("push-horizontal", false, "push: turn the grid 90 degrees")
+	pushChromatic := fs.Bool("push-chromatic", false, "push: play every semitone")
 	dryRun := fs.Bool("n", false, "print layouts without writing")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -156,7 +165,10 @@ func runWrite(ctx context.Context, args []string, out io.Writer) (err error) {
 	if err != nil {
 		return err
 	}
-	opts := layout.PresetOptions{Root: root, Scale: *scale, Octave: *octave, RowStep: step}
+	opts := layout.PresetOptions{
+		Root: root, Scale: *scale, Octave: *octave, RowStep: step,
+		PushLayout: layout.PushLayout(*pushLayout), PushHorizontal: *pushHorizontal, PushChromatic: *pushChromatic,
+	}
 
 	layouts, err := buildLayers(strings.Split(fs.Arg(0), ","), opts)
 	if err != nil {

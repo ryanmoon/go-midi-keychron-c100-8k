@@ -207,6 +207,22 @@ func TestLiveLoopsLeavesLayerSwitchKeysFree(t *testing.T) {
 	}
 }
 
+func TestScaleTablesAreWellFormed(t *testing.T) {
+	for name, iv := range Scales {
+		if iv[0] != 0 {
+			t.Errorf("%s: first interval is %d, want 0 (the root)", name, iv[0])
+		}
+		for i := 1; i < len(iv); i++ {
+			if iv[i] <= iv[i-1] {
+				t.Errorf("%s: intervals %v are not strictly rising", name, iv)
+			}
+		}
+		if last := iv[len(iv)-1]; last >= 12 {
+			t.Errorf("%s: last interval %d reaches the octave", name, last)
+		}
+	}
+}
+
 func TestPresetRejectsUnknownNames(t *testing.T) {
 	if _, err := Preset("nope", DefaultPresetOptions()); err == nil {
 		t.Error("unknown preset returned no error")

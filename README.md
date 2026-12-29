@@ -27,6 +27,9 @@ build/c100midi write drums,liveloops
 
 # SCALE LAYOUT: D dorian, bottom-left pad at D1, one octave per row
 build/c100midi write -root D -scale dorian -octave 1 -step oct scale
+
+# ABLETON PUSH GRID: D minor, thirds, every semitone
+build/c100midi write -root D -scale minor -push-layout 3rds -push-chromatic push
 ```
 
 Writes verify themselves: each layer is read back and compared. Only keys that differ are
@@ -39,9 +42,39 @@ written, which spares the pad's EEPROM.
 | `drums`     | FingerDrum Labo layout. Centre 8x8 = MIDI Fighter 64, 4x4 = Drum Rack page. |
 | `chromatic` | Semitones from the bottom-left pad (note 24), rising left to right, then up |
 | `scale`     | One scale across the board. Same finger shape sounds the same everywhere.   |
+| `push`      | Ableton Push's melodic grid (below).                                        |
 | `liveloops` | Logic Pro Live Loops grid (below).                                          |
 
 Octaves use Logic naming: middle C is C3 (note 60), C1 is note 36.
+
+## ABLETON PUSH
+
+The pad cannot pass as a Push: Live's Push support talks to real Push hardware. What you get is
+Push's NOTE LAYOUTS, so the muscle memory carries over. In Live the pad is a plain MIDI controller.
+
+MELODIC: `push` reproduces Push's grid. The 8x8 block in rows 2-9, columns 0-7 is Push pad for
+pad. The other pads extend the pattern.
+
+```bash
+build/c100midi write push        # Push's startup state: C major, C1 bottom-left, rows a 4th apart
+```
+
+| Push control | Flag                    | Meaning                                              |
+| ------------ | ----------------------- | ---------------------------------------------------- |
+| Key / Scale  | `-root`, `-scale`       | Bottom-left pad is the root (Push with Fixed OFF)    |
+| Octave       | `-octave`               | Octave of the bottom-left pad; Push starts at 1      |
+| Layout       | `-push-layout`          | `4ths` (default), `3rds`, `sequent`                  |
+| Direction    | `-push-horizontal`      | Turn the grid 90 degrees                             |
+| In Key / Chromatic | `-push-chromatic` | Every semitone instead of folding to the scale       |
+
+Row offset per layout: 4ths = 3 scale degrees (5 semitones chromatic), 3rds = 2 degrees (4
+semitones), sequent = 8 degrees (8 semitones). Not offered: Push's Fixed mode.
+
+`-push-layout sequent` In Key spans about nine octaves. From octave 1 the top rows pass note 127
+and stay empty. Start lower, for example `-octave -1`.
+
+DRUMS: Push's 64-pad drum layout is four 4x4 quadrants starting on C1, E2, G#3 and C5, notes 36,
+52, 68, 84. That is the `drums` preset's centre 8x8.
 
 ## ON-DEVICE LAYERS
 

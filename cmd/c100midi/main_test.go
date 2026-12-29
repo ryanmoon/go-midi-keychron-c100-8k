@@ -115,3 +115,26 @@ func TestNoArgsPrintsUsage(t *testing.T) {
 		t.Errorf("usage missing expected sections:\n%s", out.String())
 	}
 }
+
+func TestDryRunPushHonorsItsFlags(t *testing.T) {
+	var vertical, horizontal bytes.Buffer
+	if err := run(t.Context(), []string{"write", "-n", "push"}, &vertical); err != nil {
+		t.Fatal(err)
+	}
+	if err := run(t.Context(), []string{"write", "-n", "-push-horizontal", "-push-chromatic", "-push-layout", "3rds", "push"}, &horizontal); err != nil {
+		t.Fatal(err)
+	}
+	// Push's startup grid ends its bottom row with 36 38 40 41 43 45 47 48 50 52 (C major from C1).
+	if !strings.Contains(vertical.String(), "  36   38   40   41   43   45   47   48   50   52") {
+		t.Errorf("default push grid missing the C major bottom row:\n%s", vertical.String())
+	}
+	if vertical.String() == horizontal.String() {
+		t.Error("push flags changed nothing")
+	}
+}
+
+func TestRunRejectsBadPushLayout(t *testing.T) {
+	if err := run(t.Context(), []string{"write", "-n", "-push-layout", "5ths", "push"}, &bytes.Buffer{}); err == nil {
+		t.Error("an unknown -push-layout returned no error")
+	}
+}
