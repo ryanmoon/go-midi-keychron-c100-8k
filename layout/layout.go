@@ -27,6 +27,10 @@ const (
 
 	// MaxLayer is the highest layer number QK_TO can address.
 	MaxLayer = 0x1F
+
+	// keycodeTransparent is QMK's KC_TRNS: the key does whatever the layer below it does. A fresh
+	// pad fills layers 1 and up with it. An empty pad (KC_NO, 0x0000) does nothing instead.
+	keycodeTransparent uint16 = 0x0001
 )
 
 // Kind says what a pad does when pressed.
@@ -190,6 +194,9 @@ func (p Pad) label() string {
 	case KindToLayer:
 		return fmt.Sprintf("  L%d", p.Value)
 	case KindRaw:
+		if p.Value == keycodeTransparent {
+			return "TRNS"
+		}
 		return fmt.Sprintf("%04X", p.Value)
 	default:
 		return "  --"

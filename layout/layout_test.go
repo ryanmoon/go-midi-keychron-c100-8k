@@ -155,8 +155,9 @@ func TestStringShowsEveryKind(t *testing.T) {
 	l[0][0] = Note(36)
 	l[0][1] = ToLayer(2)
 	l[0][2] = Pad{Kind: KindRaw, Value: 0x00AB}
+	l[0][3] = PadFromKeycode(keycodeTransparent)
 	first, _, _ := strings.Cut(l.String(), "\n")
-	for _, want := range []string{"36", "L2", "00AB", "--"} {
+	for _, want := range []string{"36", "L2", "00AB", "TRNS", "--"} {
 		if !strings.Contains(first, want) {
 			t.Errorf("first row %q missing %q", first, want)
 		}

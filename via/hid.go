@@ -55,12 +55,27 @@ func Paths() ([]string, error) {
 	return paths, nil
 }
 
+// maxStrayReports bounds how many reports for other commands Exchange skips before giving up.
+const maxStrayReports = 8
+
+// reportIO is the slice of *hid.Device the transport uses, so the read loop can be tested.
+type reportIO interface {
+	Write(ctx context.Context, b []byte) (int, error)
+	Read(ctx context.Context, b []byte) (int, error)
+	Close() error
+}
+
 type hidTransport struct {
-	dev *hid.Device
+	dev reportIO
 }
 
 // Exchange writes the request behind a zero report ID (the VIA interface has no numbered reports)
-// and reads one report back.
+// and returns the report answering it.
+//
+// The raw HID interface is shared: on macOS every process that opens it sees every input report, and
+// Keychron's own tools speak a second protocol (commands 0xA0 and up) on it. Reports that answer a
+// different command are skipped, up to maxStrayReports, so another client's traffic cannot fail a
+// request. Reports that do answer ours (including the 0xFF unhandled marker) are returned as is.
 func (h *hidTransport) Exchange(ctx context.Context, req Request) (Reply, error) {
 	var reply Reply
 	out := make([]byte, 1+ReportSize)
@@ -69,6 +84,24 @@ func (h *hidTransport) Exchange(ctx context.Context, req Request) (Reply, error)
 		return reply, fmt.Errorf("write report: %w", err)
 	}
 
+	var lastStray Reply
+	for stray := 0; stray <= maxStrayReports; stray++ {
+		got, err := h.readReport(ctx)
+		if err != nil {
+			return reply, err
+		}
+		if got[0] == req[0] || got[0] == cmdUnhandled {
+			return got, nil
+		}
+		lastStray = got
+	}
+	return reply, fmt.Errorf("no reply to command %#02x after skipping %d reports for other commands (last began % x)",
+		req[0], maxStrayReports+1, lastStray[:4])
+}
+
+// readReport reads one input report.
+func (h *hidTransport) readReport(ctx context.Context) (Reply, error) {
+	var reply Reply
 	// Some platforms prepend the zero report ID to what they read, so leave room for it.
 	in := make([]byte, 1+ReportSize)
 	n, err := h.dev.Read(ctx, in)

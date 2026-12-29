@@ -1,0 +1,117 @@
+// PURPOSE: Tests for c100midi argument parsing, layer building, and the hardware-free dry-run path.
+// PURPOSE: Everything here runs without a pad attached.
+package main
+
+import (
+	"bytes"
+	"strings"
+	"testing"
+
+	"go-midi-keyboard/layout"
+)
+
+func TestParseRoot(t *testing.T) {
+	good := map[string]int{"C": 0, "C#": 1, "Db": 1, "F#": 6, "Bb": 10, "B": 11}
+	for name, want := range good {
+		if got, err := parseRoot(name); err != nil || got != want {
+			t.Errorf("parseRoot(%q) = %d, %v; want %d, nil", name, got, err, want)
+		}
+	}
+	for _, bad := range []string{"", "H", "c", "C##", "Cb"} {
+		if _, err := parseRoot(bad); err == nil {
+			t.Errorf("parseRoot(%q) returned no error", bad)
+		}
+	}
+}
+
+func TestParseStep(t *testing.T) {
+	if got, err := parseStep("oct"); err != nil || got != layout.OctaveStep {
+		t.Errorf(`parseStep("oct") = %d, %v`, got, err)
+	}
+	if got, err := parseStep("3"); err != nil || got != 3 {
+		t.Errorf(`parseStep("3") = %d, %v`, got, err)
+	}
+	for _, bad := range []string{"", "0", "-1", "x", "2.5"} {
+		if _, err := parseStep(bad); err == nil {
+			t.Errorf("parseStep(%q) returned no error", bad)
+		}
+	}
+}
+
+func TestBuildLayersSingleHasNoSwitches(t *testing.T) {
+	ls, err := buildLayers([]string{"drums"}, layout.DefaultPresetOptions())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ls) != 1 || ls[0] != layout.Drums() {
+		t.Error("a single preset must be written unmodified")
+	}
+}
+
+func TestBuildLayersStampsSwitchesOnEveryLayer(t *testing.T) {
+	ls, err := buildLayers([]string{"drums", "liveloops", "chromatic"}, layout.DefaultPresetOptions())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ls) != 3 {
+		t.Fatalf("got %d layers, want 3", len(ls))
+	}
+	for i, l := range ls {
+		for want, pos := range layout.SwitchKeys[:3] {
+			if got := l[pos.Row][pos.Col]; got != layout.ToLayer(want) {
+				t.Errorf("layer %d switch %d = %+v, want switch to layer %d", i, want, got, want)
+			}
+		}
+	}
+}
+
+func TestBuildLayersRejectsBadInput(t *testing.T) {
+	opts := layout.DefaultPresetOptions()
+	if _, err := buildLayers([]string{"drums", "nope"}, opts); err == nil {
+		t.Error("unknown preset returned no error")
+	}
+	tooMany := []string{"drums", "drums", "drums", "drums", "drums"}
+	if _, err := buildLayers(tooMany, opts); err == nil {
+		t.Error("more layers than switch keys returned no error")
+	}
+}
+
+func TestDryRunPrintsEachLayerAndTouchesNoHardware(t *testing.T) {
+	var out bytes.Buffer
+	err := run(t.Context(), []string{"write", "-n", "-scale", "major", "-root", "D", "scale,liveloops"}, &out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"layer 0:", "layer 1:", " L0", " L1"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("dry-run output missing %q:\n%s", want, out.String())
+		}
+	}
+}
+
+func TestRunRejectsBadCommandsAndArgs(t *testing.T) {
+	cases := [][]string{
+		{"frobnicate"},
+		{"write"},
+		{"write", "-n"},
+		{"write", "-n", "drums", "extra"},
+		{"write", "-n", "-root", "H", "scale"},
+		{"write", "-n", "-step", "0", "scale"},
+		{"write", "-n", "-scale", "nope", "scale"},
+	}
+	for _, args := range cases {
+		if err := run(t.Context(), args, &bytes.Buffer{}); err == nil {
+			t.Errorf("run(%v) returned no error", args)
+		}
+	}
+}
+
+func TestNoArgsPrintsUsage(t *testing.T) {
+	var out bytes.Buffer
+	if err := run(t.Context(), nil, &out); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "USAGE") || !strings.Contains(out.String(), "minpent") {
+		t.Errorf("usage missing expected sections:\n%s", out.String())
+	}
+}
