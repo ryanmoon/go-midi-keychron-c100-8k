@@ -102,13 +102,15 @@ via/      VIA raw-HID client; Transport interface; pure-Go HID backend
 cmd/c100midi/   CLI
 ```
 
-PROTOCOL (verified against a real pad):
+PROTOCOL. VERIFIED on a real pad: protocol version (12), layer count (4), keymap reads, note
+keycodes. NOT YET VERIFIED on hardware: writes, and the layer-switch keycode.
 
 - HID interface: VID `0x3434`, PID `0x042C`, usage page `0xFF60`, usage `0x61`. 32-byte reports.
 - Read keymap: `[0x12, offHi, offLo, n<=28]` -> reply data at `[4:4+n]`. Big-endian u16 per key,
   row-major, 200 bytes per layer.
 - Write one key: `[0x05, layer, row, col, kcHi, kcLo]`.
-- Pad keycode: `0x7E40 + note`. Layer switch: `0x5200 + layer` (QMK `QK_TO`).
+- Pad keycode: `0x7E40 + note`. Layer switch: `0x5200 + layer` (QMK `QK_TO`, from QMK's
+  keycode table, not yet confirmed on this firmware).
 - The raw interface is shared. Keychron's tools send commands `0xA0` and up on it, and on macOS
   every client sees every report. The transport skips reports for other commands.
 - The `via` package exposes keymap commands only. No bootloader jump, no EEPROM reset.
