@@ -122,6 +122,58 @@ MainStage splits by key range, set per channel strip (Layer Editor: Low Key / Hi
 Keep control notes OUTSIDE every instrument's key range, or they will also play sound. The
 firmware is fixed to MIDI channel 1.
 
+## FIRMWARE: LAYER INDICATOR
+
+The pad cannot tell the host which layer is active, so the pad shows it itself. `firmware/` holds
+a QMK keymap, `midi_layers`: FingerDrum's `midi` keymap, unchanged, plus an indicator on the
+TOP-RIGHT pad. That pad is also the switch to layer 0.
+
+```
+layer change -> N white flashes (N = layer number from 1) -> solid layer colour
+
+  layer 1   1 flash    green
+  layer 2   2 flashes  red
+  layer 3   3 flashes  blue
+  layer 4   4 flashes  yellow
+```
+
+Flash count and colour are separate cues; either one identifies the layer. Brightness follows the
+RGB brightness setting. RGB must be ON: the indicator is drawn by the RGB matrix.
+
+```bash
+make firmware-logic-test          # host unit tests for the flash timing; no QMK needed
+make firmware-binary-build        # builds build/c100_8k_midi_layers.bin (needs QMK_HOME)
+```
+
+BUILD ENVIRONMENT (macOS), no `sudo`, no third-party Homebrew tap:
+
+```bash
+pipx install qmk                                  # QMK CLI from PyPI
+brew install dfu-util
+git clone --branch 2025q3 --depth 1 https://github.com/Keychron/qmk_firmware.git ~/qmk_keychron
+git -C ~/qmk_keychron submodule update --init --recursive --depth 1
+# Homebrew's arm-none-eabi-gcc ships NO C library (stdlib.h missing). Use Arm's tarball instead,
+# verify its published SHA-256, unpack it, and put its bin/ first on PATH:
+#   https://developer.arm.com/downloads/-/arm-gnu-toolchain-downloads   (13.3.rel1 works)
+```
+
+FLASHING WIPES THE PAD'S LAYOUTS. Write them again afterwards.
+
+```bash
+# 1. Unplug the pad. Hold the TOP-LEFT key. Plug in. Release after ~3 seconds.
+dfu-util -d 2e3c:df11 -a 0 -s 0x08000000:leave -D build/c100_8k_midi_layers.bin
+# 2. Replug, then restore the layers:
+build/c100midi write drums,push,liveloops
+```
+
+`-d 2e3c:df11` is mandatory: it keeps `dfu-util` away from other DFU devices. Flashing can be
+repeated at will; the bootloader lives in a protected region. To return to stock, flash FingerDrum's
+`c100_8k_STOCK.bin`.
+
+STATUS: compiles and links; the hooks are confirmed present and called (symbol check). NOT YET
+tested on the pad. The keymap is derived from FingerDrum Labo's GPL-2.0 firmware; `firmware/LICENSE`
+applies to it.
+
 ## DEVELOPMENT
 
 ```bash

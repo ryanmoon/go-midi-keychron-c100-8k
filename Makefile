@@ -4,6 +4,14 @@
 GO        ?= go
 BUILD_DIR := build
 BINARY    := $(BUILD_DIR)/c100midi
+
+# Firmware: a QMK external userspace in firmware/, built against Keychron's QMK tree (tag 2025q3).
+#   git clone --branch 2025q3 --depth 1 https://github.com/Keychron/qmk_firmware.git ~/qmk_keychron
+#   cd ~/qmk_keychron && git submodule update --init --recursive --depth 1
+QMK_HOME      ?= $(HOME)/qmk_keychron
+FIRMWARE_DIR  := $(CURDIR)/firmware
+FIRMWARE_KM   := $(FIRMWARE_DIR)/keyboards/keychron/c100_8k/keymaps/midi_layers
+FIRMWARE_BIN  := $(BUILD_DIR)/c100_8k_midi_layers.bin
 export CGO_ENABLED := 0
 
 .DEFAULT_GOAL := help
@@ -40,3 +48,18 @@ go-modules-tidy: ## Tidy go.mod and go.sum
 .PHONY: go-modules-check
 go-modules-check: ## List dependency updates available
 	@$(GO) list -m -u all
+
+.PHONY: firmware-logic-test
+firmware-logic-test: ## Unit-test the layer indicator timing on the host (no QMK needed)
+	@echo "testing layer indicator logic..."
+	@mkdir -p $(BUILD_DIR)
+	@$(CC) -std=c11 -Wall -Wextra -Werror -I$(FIRMWARE_KM) firmware/test/layer_indicator_test.c -o $(BUILD_DIR)/layer_indicator_test
+	@$(BUILD_DIR)/layer_indicator_test
+
+.PHONY: firmware-binary-build
+firmware-binary-build: firmware-logic-test ## Build the layer-indicator firmware into build/ (needs QMK_HOME)
+	@test -d "$(QMK_HOME)" || { echo "QMK_HOME=$(QMK_HOME) not found; see the clone steps at the top of this Makefile" >&2; exit 1; }
+	@echo "building firmware..."
+	@$(MAKE) -C "$(QMK_HOME)" keychron/c100_8k:midi_layers QMK_USERSPACE="$(FIRMWARE_DIR)"
+	@cp "$(QMK_HOME)/keychron_c100_8k_midi_layers.bin" "$(FIRMWARE_BIN)"
+	@echo "wrote $(FIRMWARE_BIN)"
