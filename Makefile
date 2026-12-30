@@ -35,8 +35,9 @@ go-tests-run: ## Run all unit tests (no hardware needed)
 	@echo "testing..."
 	@$(GO) test ./...
 
+# go-code-vet is not a prerequisite: golangci-lint runs the govet analyzers itself.
 .PHONY: go-binaries-build
-go-binaries-build: go-code-vet go-code-lint go-tests-run ## Build c100midi into build/
+go-binaries-build: go-code-lint go-tests-run ## Build c100midi into build/
 	@echo "building $(BINARY)..."
 	@mkdir -p $(BUILD_DIR)
 	@$(GO) build -o $(BINARY) ./cmd/c100midi
