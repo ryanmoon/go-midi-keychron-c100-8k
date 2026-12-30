@@ -56,8 +56,15 @@ firmware-logic-test: ## Unit-test the layer indicator timing on the host (no QMK
 	@$(CC) -std=c11 -Wall -Wextra -Werror -I$(FIRMWARE_KM) firmware/test/layer_indicator_test.c -o $(BUILD_DIR)/layer_indicator_test
 	@$(BUILD_DIR)/layer_indicator_test
 
+# QMK takes several seconds even with nothing to do, so it runs only when an input below is newer
+# than the binary. Edits inside QMK_HOME and toolchain changes are not tracked: to force a rebuild,
+# delete $(FIRMWARE_BIN) (not make -B, which leaks into QMK's makefiles and prints errors).
+FIRMWARE_INPUTS := $(FIRMWARE_KM) $(wildcard $(FIRMWARE_KM)/*) $(FIRMWARE_DIR)/qmk.json Makefile $(wildcard $(QMK_HOME)/.git/HEAD)
+
 .PHONY: firmware-binary-build
-firmware-binary-build: firmware-logic-test ## Build the layer-indicator firmware into build/ (needs QMK_HOME)
+firmware-binary-build: firmware-logic-test $(FIRMWARE_BIN) ## Build the layer-indicator firmware into build/ (needs QMK_HOME)
+
+$(FIRMWARE_BIN): $(FIRMWARE_INPUTS)
 	@test -d "$(QMK_HOME)" || { echo "QMK_HOME=$(QMK_HOME) not found; see the clone steps at the top of this Makefile" >&2; exit 1; }
 	@printf '#include <stdlib.h>\n' | arm-none-eabi-gcc -E -x c - >/dev/null 2>&1 || { echo "arm-none-eabi-gcc is missing or has no C library; put Arm's GNU toolchain first on PATH (README, BUILD ENVIRONMENT)" >&2; exit 1; }
 	@echo "building firmware..."
