@@ -55,6 +55,7 @@ firmware-logic-test: ## Unit-test the layer indicator timing on the host (no QMK
 .PHONY: firmware-binary-build
 firmware-binary-build: firmware-logic-test ## Build the layer-indicator firmware into build/ (needs QMK_HOME)
 	@test -d "$(QMK_HOME)" || { echo "QMK_HOME=$(QMK_HOME) not found; see the clone steps at the top of this Makefile" >&2; exit 1; }
+	@printf '#include <stdlib.h>\n' | arm-none-eabi-gcc -E -x c - >/dev/null 2>&1 || { echo "arm-none-eabi-gcc is missing or has no C library; put Arm's GNU toolchain first on PATH (README, BUILD ENVIRONMENT)" >&2; exit 1; }
 	@echo "building firmware..."
 	@$(MAKE) -C "$(QMK_HOME)" keychron/c100_8k:midi_layers QMK_USERSPACE="$(FIRMWARE_DIR)"
 	@cp "$(QMK_HOME)/keychron_c100_8k_midi_layers.bin" "$(FIRMWARE_BIN)"
