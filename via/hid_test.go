@@ -108,15 +108,6 @@ func TestExchangeGivesUpOnEndlessStrays(t *testing.T) {
 	}
 }
 
-func TestExchangeStripsLeadingReportID(t *testing.T) {
-	// Some platforms deliver 33 bytes: a zero report ID, then the report.
-	q := &queuedIO{reports: [][]byte{append([]byte{0}, report(cmdLayerCount, 4)...)}}
-	reply, err := (&hidTransport{dev: q}).Exchange(t.Context(), Request{cmdLayerCount})
-	if err != nil || reply[0] != cmdLayerCount || reply[1] != 4 {
-		t.Fatalf("reply = % x, err = %v; want the report with its ID byte removed", reply[:2], err)
-	}
-}
-
 func TestExchangeRejectsShortReports(t *testing.T) {
 	q := &queuedIO{reports: [][]byte{make([]byte, 5)}}
 	if _, err := (&hidTransport{dev: q}).Exchange(t.Context(), Request{cmdLayerCount}); err == nil {

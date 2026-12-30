@@ -2,7 +2,7 @@
  *
  * Derived from FingerDrum Labo's keychron-c100-midi `midi` keymap
  * (https://github.com/FingerDrumLabo/keychron-c100-midi, GPL-2.0-or-later). The pad table, MIDI
- * sending and hue drift are theirs, unchanged. The layer indicator at the bottom is the addition.
+ * sending and hue drift are theirs. The layer indicator at the bottom is the addition.
  *
  * Channel 1, fixed velocity 127. The bottom-left 8x8 follows the MIDI Fighter 64
  * layout: each 4x4 bank is a contiguous block of 16 notes, which is exactly one
@@ -35,7 +35,6 @@
 enum pad_keycodes {
     PAD_FIRST = SAFE_RANGE,
     PAD_LAST  = PAD_FIRST + 127,
-    PAD_SAFE_RANGE,
 };
 
 /* N(n) -> the keycode that plays MIDI note n */
@@ -77,7 +76,6 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
 #    define HUE_STEP_MS 30
 
 static bool hue_should_drift(void) {
-    if (!rgb_matrix_is_enabled()) return false;
     switch (rgb_matrix_get_mode()) {
 #    ifdef ENABLE_RGB_MATRIX_SOLID_REACTIVE_SIMPLE
         case RGB_MATRIX_SOLID_REACTIVE_SIMPLE:

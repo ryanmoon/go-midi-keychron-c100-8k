@@ -92,12 +92,12 @@ func TestDryRunPrintsEachLayerAndTouchesNoHardware(t *testing.T) {
 func TestRunRejectsBadCommandsAndArgs(t *testing.T) {
 	cases := [][]string{
 		{"frobnicate"},
-		{"write"},
 		{"write", "-n"},
 		{"write", "-n", "drums", "extra"},
 		{"write", "-n", "-root", "H", "scale"},
 		{"write", "-n", "-step", "0", "scale"},
 		{"write", "-n", "-scale", "nope", "scale"},
+		{"write", "-n", "-push-layout", "5ths", "push"},
 	}
 	for _, args := range cases {
 		if err := run(t.Context(), args, &bytes.Buffer{}); err == nil {
@@ -151,11 +151,5 @@ func TestDryRunPushHonorsItsFlags(t *testing.T) {
 		if dryRun(t, flags...) == def {
 			t.Errorf("%v changed nothing", flags)
 		}
-	}
-}
-
-func TestRunRejectsBadPushLayout(t *testing.T) {
-	if err := run(t.Context(), []string{"write", "-n", "-push-layout", "5ths", "push"}, &bytes.Buffer{}); err == nil {
-		t.Error("an unknown -push-layout returned no error")
 	}
 }

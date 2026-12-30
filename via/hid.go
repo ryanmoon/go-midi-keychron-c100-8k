@@ -4,7 +4,6 @@ package via
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strings"
 
@@ -22,19 +21,14 @@ func Open() (*Device, error) {
 		return nil, fmt.Errorf("via: no C100 8K found (VID:PID %04x:%04x, usage page %#04x): "+
 			"check it is plugged in over USB and not in bootloader mode", VendorID, ProductID, UsagePage)
 	case 1:
-		return OpenPath(paths[0])
+		dev, err := hid.OpenPath(paths[0])
+		if err != nil {
+			return nil, fmt.Errorf("via: open %s: %w", paths[0], err)
+		}
+		return NewDevice(&hidTransport{dev: dev}), nil
 	default:
 		return nil, fmt.Errorf("via: found %d C100 8K pads, unplug all but one: %s", len(paths), strings.Join(paths, ", "))
 	}
-}
-
-// OpenPath connects to the pad at a HID device path, as listed by Paths.
-func OpenPath(path string) (*Device, error) {
-	dev, err := hid.OpenPath(path)
-	if err != nil {
-		return nil, fmt.Errorf("via: open %s: %w", path, err)
-	}
-	return NewDevice(&hidTransport{dev: dev}), nil
 }
 
 // Paths lists the HID paths of every attached C100 8K.
@@ -102,18 +96,11 @@ func (h *hidTransport) Exchange(ctx context.Context, req Request) (Reply, error)
 // readReport reads one input report.
 func (h *hidTransport) readReport(ctx context.Context) (Reply, error) {
 	var reply Reply
-	// Some platforms prepend the zero report ID to what they read, so leave room for it.
-	in := make([]byte, 1+ReportSize)
-	n, err := h.dev.Read(ctx, in)
+	n, err := h.dev.Read(ctx, reply[:])
 	if err != nil {
 		return reply, fmt.Errorf("read reply: %w", err)
 	}
-	switch n {
-	case ReportSize:
-		copy(reply[:], in[:ReportSize])
-	case 1 + ReportSize:
-		copy(reply[:], in[1:])
-	default:
+	if n != ReportSize {
 		return reply, fmt.Errorf("read reply: got %d bytes, want %d", n, ReportSize)
 	}
 	return reply, nil
@@ -121,7 +108,7 @@ func (h *hidTransport) readReport(ctx context.Context) (Reply, error) {
 
 func (h *hidTransport) Close() error {
 	if err := h.dev.Close(); err != nil {
-		return errors.Join(errors.New("via: close HID device"), err)
+		return fmt.Errorf("via: close HID device: %w", err)
 	}
 	return nil
 }

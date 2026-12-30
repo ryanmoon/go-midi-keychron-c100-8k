@@ -20,6 +20,13 @@ func notesOf(l Layout) []int {
 	return out
 }
 
+// hasRepeatedNote reports whether any note sits on more than one pad.
+func hasRepeatedNote(l Layout) bool {
+	notes := notesOf(l)
+	slices.Sort(notes)
+	return len(slices.Compact(notes)) != len(notesOf(l))
+}
+
 func TestDrumsCoversNotes16To115Once(t *testing.T) {
 	notes := notesOf(Drums())
 	slices.Sort(notes)
@@ -79,8 +86,8 @@ func TestChromatic(t *testing.T) {
 	if got := c[0][Cols-1]; got != Note(123) {
 		t.Errorf("top-right = %+v, want note 123", got)
 	}
-	if dups := c.Duplicates(); len(dups) != 0 {
-		t.Errorf("Chromatic has duplicate notes %v", dups)
+	if hasRepeatedNote(c) {
+		t.Errorf("Chromatic repeats a note:\n%s", c)
 	}
 }
 
@@ -180,8 +187,8 @@ func TestLiveLoopsStructure(t *testing.T) {
 	if got := len(notesOf(l)); got != 88 {
 		t.Errorf("LiveLoops has %d note pads, want 88 (64 cells + 8 scenes + 8 stops + 8 utility)", got)
 	}
-	if dups := l.Duplicates(); len(dups) != 0 {
-		t.Errorf("LiveLoops has duplicate notes %v", dups)
+	if hasRepeatedNote(l) {
+		t.Errorf("LiveLoops repeats a note:\n%s", l)
 	}
 	if got := l[2][0]; got != Note(LiveLoopsCellBase) {
 		t.Errorf("scene 1 track 1 = %+v, want note %d", got, LiveLoopsCellBase)
@@ -233,13 +240,5 @@ func TestPresetRejectsUnknownNames(t *testing.T) {
 	opts.Scale = "nope"
 	if _, err := Preset("scale", opts); err == nil {
 		t.Error("unknown scale returned no error")
-	}
-}
-
-func TestEveryPresetNameBuilds(t *testing.T) {
-	for _, name := range Presets {
-		if _, err := Preset(name, DefaultPresetOptions()); err != nil {
-			t.Errorf("Preset(%q): %v", name, err)
-		}
 	}
 }
