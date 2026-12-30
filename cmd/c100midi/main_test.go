@@ -106,6 +106,21 @@ func TestRunRejectsBadCommandsAndArgs(t *testing.T) {
 	}
 }
 
+func TestReadRejectsPositionalArgs(t *testing.T) {
+	err := run(t.Context(), []string{"read", "2"}, &bytes.Buffer{})
+	if err == nil || !strings.Contains(err.Error(), "-layer") {
+		t.Errorf("run(read 2) = %v, want an error pointing at -layer", err)
+	}
+}
+
+func TestSubcommandHelpIsNotAFailure(t *testing.T) {
+	for _, cmd := range []string{"read", "write"} {
+		if err := run(t.Context(), []string{cmd, "-h"}, &bytes.Buffer{}); err != nil {
+			t.Errorf("run(%s -h) = %v, want nil", cmd, err)
+		}
+	}
+}
+
 func TestNoArgsPrintsUsage(t *testing.T) {
 	var out bytes.Buffer
 	if err := run(t.Context(), nil, &out); err != nil {

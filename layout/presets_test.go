@@ -3,6 +3,7 @@
 package layout
 
 import (
+	"math"
 	"slices"
 	"testing"
 )
@@ -161,6 +162,7 @@ func TestScaleRejectsBadInput(t *testing.T) {
 		{"root above B", 12, Scales["major"], 1, 3},
 		{"no intervals", 0, nil, 1, 3},
 		{"negative step", 0, Scales["major"], 1, -1},
+		{"step past the note range", 0, Scales["major"], 1, math.MaxInt},
 		{"octave below range", 0, Scales["major"], -3, 3},
 		{"octave above range", 0, Scales["major"], 9, 3},
 	}

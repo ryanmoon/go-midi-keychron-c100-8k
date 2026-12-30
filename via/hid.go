@@ -11,8 +11,7 @@ import (
 	"github.com/telesma-app/hid" // pure-Go HID I/O; IOKit via purego on macOS
 )
 
-// Open connects to the one C100 8K on the system. It fails when none or several are attached;
-// with several, pick one by path using OpenPath.
+// Open connects to the one C100 8K on the system. It fails when none or several are attached.
 func Open() (*Device, error) {
 	paths, err := Paths()
 	if err != nil {
@@ -25,7 +24,7 @@ func Open() (*Device, error) {
 	case 1:
 		return OpenPath(paths[0])
 	default:
-		return nil, fmt.Errorf("via: found %d C100 8K pads, pass one path explicitly: %s", len(paths), strings.Join(paths, ", "))
+		return nil, fmt.Errorf("via: found %d C100 8K pads, unplug all but one: %s", len(paths), strings.Join(paths, ", "))
 	}
 }
 
@@ -55,7 +54,7 @@ func Paths() ([]string, error) {
 	return paths, nil
 }
 
-// maxStrayReports bounds how many reports for other commands Exchange skips before giving up.
+// maxStrayReports bounds how many reports for other requests Exchange skips before giving up.
 const maxStrayReports = 8
 
 // reportIO is the slice of *hid.Device the transport uses, so the read loop can be tested.
@@ -74,8 +73,9 @@ type hidTransport struct {
 //
 // The raw HID interface is shared: on macOS every process that opens it sees every input report, and
 // Keychron's own tools speak a second protocol (commands 0xA0 and up) on it. Reports that answer a
-// different command are skipped, up to maxStrayReports, so another client's traffic cannot fail a
-// request. Reports that do answer ours (including the 0xFF unhandled marker) are returned as is.
+// different request, by command or by echoed arguments, are skipped, up to maxStrayReports, so
+// another client's traffic cannot fail a request. Reports that do answer ours (including the 0xFF
+// unhandled marker) are returned as is.
 func (h *hidTransport) Exchange(ctx context.Context, req Request) (Reply, error) {
 	var reply Reply
 	out := make([]byte, 1+ReportSize)
@@ -90,12 +90,12 @@ func (h *hidTransport) Exchange(ctx context.Context, req Request) (Reply, error)
 		if err != nil {
 			return reply, err
 		}
-		if got[0] == req[0] || got[0] == cmdUnhandled {
+		if got[0] == cmdUnhandled || answers(req, got) {
 			return got, nil
 		}
 		lastStray = got
 	}
-	return reply, fmt.Errorf("no reply to command %#02x after skipping %d reports for other commands (last began % x)",
+	return reply, fmt.Errorf("no reply to command %#02x after skipping %d reports for other requests (last began % x)",
 		req[0], maxStrayReports+1, lastStray[:4])
 }
 

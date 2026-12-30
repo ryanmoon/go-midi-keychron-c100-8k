@@ -59,7 +59,13 @@ func main() {
 	}
 }
 
-func run(ctx context.Context, args []string, out io.Writer) error {
+func run(ctx context.Context, args []string, out io.Writer) (err error) {
+	// Asking a subcommand for help succeeds: its flag set has already printed it.
+	defer func() {
+		if errors.Is(err, flag.ErrHelp) {
+			err = nil
+		}
+	}()
 	if len(args) == 0 {
 		return printUsage(out)
 	}
@@ -122,6 +128,9 @@ func runRead(ctx context.Context, args []string, out io.Writer) (err error) {
 	layer := fs.Int("layer", 0, "layer to read")
 	if err := fs.Parse(args); err != nil {
 		return err
+	}
+	if fs.NArg() != 0 {
+		return fmt.Errorf("read takes no arguments, got %q (use -layer N)", fs.Args())
 	}
 	dev, err := via.Open()
 	if err != nil {

@@ -133,8 +133,9 @@ func Scale(root int, intervals []int, octave int, rowStep int) (Layout, error) {
 	if len(intervals) == 0 {
 		return Layout{}, fmt.Errorf("layout: scale has no intervals")
 	}
-	if rowStep < 0 {
-		return Layout{}, fmt.Errorf("layout: row step %d must be 0 (one octave) or more", rowStep)
+	// A step beyond MaxNote empties every row but the bottom one, and a huge one overflows.
+	if rowStep < 0 || rowStep > MaxNote {
+		return Layout{}, fmt.Errorf("layout: row step %d out of range: 0 (one octave) to %d", rowStep, MaxNote)
 	}
 	lowest, err := lowestNote(root, octave)
 	if err != nil {
