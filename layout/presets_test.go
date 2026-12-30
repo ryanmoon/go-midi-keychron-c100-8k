@@ -3,6 +3,7 @@
 package layout
 
 import (
+	"math"
 	"slices"
 	"testing"
 )
@@ -34,7 +35,7 @@ func TestDrumsCoversNotes16To115Once(t *testing.T) {
 
 func TestDrumsBlocksAreDrumRackPages(t *testing.T) {
 	d := Drums()
-	// Each 4x4 block of the centre 8x8 must hold exactly the 16 notes of one Drum Rack page.
+	// Each 4x4 block of the bottom-left 8x8 must hold exactly the 16 notes of one Drum Rack page.
 	blocks := []struct {
 		name       string
 		row0, col0 int
@@ -127,7 +128,7 @@ func TestScaleOctaveStepPutsRootInLeftColumn(t *testing.T) {
 		for r := range Rows {
 			want := 12*(1+2) + 7 + 12*(Rows-1-r)
 			if want > MaxNote {
-				break
+				continue
 			}
 			if got := l[r][0]; got != Note(want) {
 				t.Errorf("%s row %d col 0 = %+v, want note %d (the root)", name, r, got, want)
@@ -161,6 +162,7 @@ func TestScaleRejectsBadInput(t *testing.T) {
 		{"root above B", 12, Scales["major"], 1, 3},
 		{"no intervals", 0, nil, 1, 3},
 		{"negative step", 0, Scales["major"], 1, -1},
+		{"step past the note range", 0, Scales["major"], 1, math.MaxInt},
 		{"octave below range", 0, Scales["major"], -3, 3},
 		{"octave above range", 0, Scales["major"], 9, 3},
 	}

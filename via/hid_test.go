@@ -72,6 +72,20 @@ func TestExchangeSkipsReportsForOtherCommands(t *testing.T) {
 	}
 }
 
+func TestExchangeSkipsAnotherClientsReplyToTheSameCommand(t *testing.T) {
+	q := &queuedIO{reports: [][]byte{
+		report(cmdGetBuffer, 0, 56, 28, 0xAA), // answers someone else's offset
+		report(cmdGetBuffer, 0, 0, 28, 0xBB),
+	}}
+	reply, err := (&hidTransport{dev: q}).Exchange(t.Context(), Request{cmdGetBuffer, 0, 0, 28})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reply[4] != 0xBB {
+		t.Errorf("reply data begins %#02x, want the reply echoing our offset (0xbb)", reply[4])
+	}
+}
+
 func TestExchangeReturnsUnhandledMarker(t *testing.T) {
 	q := &queuedIO{reports: [][]byte{report(cmdUnhandled)}}
 	reply, err := (&hidTransport{dev: q}).Exchange(t.Context(), Request{cmdLayerCount})

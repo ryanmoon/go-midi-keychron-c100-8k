@@ -250,8 +250,8 @@ func TestPushLeavesLayerSwitchKeysUsable(t *testing.T) {
 }
 
 func TestPushSequentInKeyRunsOutOfMIDIRangeFromOctaveOne(t *testing.T) {
-	// 64 scale degrees is about nine octaves, so from C1 the top rows pass note 127. Starting lower
-	// brings them back; this pins that behavior so the README's advice stays true.
+	// 64 scale degrees is about nine octaves, so from C1 the top of Push's 8x8 passes note 127.
+	// Starting at octave -1 brings it back, which is what the README advises.
 	spec := cMajorPush(PushSequent)
 	l, err := Push(spec)
 	if err != nil {

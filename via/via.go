@@ -3,6 +3,7 @@
 package via
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -75,9 +76,26 @@ func (d *Device) Close() error {
 	return d.transport.Close()
 }
 
-// exchange sends a request and checks the reply: byte 0 must repeat the command, and the next echo
-// bytes must repeat the request's. A mismatch means the reply belongs to some other request.
-func (d *Device) exchange(ctx context.Context, req Request, echo int) (Reply, error) {
+// echoLen is how many bytes after the command the firmware repeats back in its reply.
+func echoLen(cmd byte) int {
+	switch cmd {
+	case cmdGetBuffer:
+		return 3 // offset (2) and length
+	case cmdSetKeycode:
+		return 5 // layer, row, column and keycode (2)
+	default:
+		return 0
+	}
+}
+
+// answers reports whether reply belongs to req: the same command and the same echoed arguments.
+func answers(req Request, reply Reply) bool {
+	n := 1 + echoLen(req[0])
+	return bytes.Equal(req[:n], reply[:n])
+}
+
+// exchange sends a request and checks that the reply answers it.
+func (d *Device) exchange(ctx context.Context, req Request) (Reply, error) {
 	ctx, cancel := context.WithTimeout(ctx, exchangeTimeout)
 	defer cancel()
 
@@ -88,20 +106,16 @@ func (d *Device) exchange(ctx context.Context, req Request, echo int) (Reply, er
 	switch {
 	case reply[0] == cmdUnhandled:
 		return reply, fmt.Errorf("firmware does not implement VIA command %#02x", req[0])
-	case reply[0] != req[0]:
-		return reply, fmt.Errorf("reply to command %#02x carried command %#02x: out-of-sync reply", req[0], reply[0])
-	}
-	for i := 1; i <= echo; i++ {
-		if reply[i] != req[i] {
-			return reply, fmt.Errorf("reply to command %#02x echoed byte %d as %#02x, want %#02x: out-of-sync reply", req[0], i, reply[i], req[i])
-		}
+	case !answers(req, reply):
+		return reply, fmt.Errorf("out-of-sync reply to command %#02x: sent % x, got % x",
+			req[0], req[:1+echoLen(req[0])], reply[:1+echoLen(req[0])])
 	}
 	return reply, nil
 }
 
 // ProtocolVersion returns the VIA protocol version the firmware speaks.
 func (d *Device) ProtocolVersion(ctx context.Context) (uint16, error) {
-	reply, err := d.exchange(ctx, Request{cmdProtocolVersion}, 0)
+	reply, err := d.exchange(ctx, Request{cmdProtocolVersion})
 	if err != nil {
 		return 0, fmt.Errorf("via: read protocol version: %w", err)
 	}
@@ -113,7 +127,7 @@ func (d *Device) LayerCount(ctx context.Context) (int, error) {
 	if d.layerCount > 0 {
 		return d.layerCount, nil
 	}
-	reply, err := d.exchange(ctx, Request{cmdLayerCount}, 0)
+	reply, err := d.exchange(ctx, Request{cmdLayerCount})
 	if err != nil {
 		return 0, fmt.Errorf("via: read layer count: %w", err)
 	}
@@ -148,7 +162,7 @@ func (d *Device) ReadLayer(ctx context.Context, layer int) ([]uint16, error) {
 		n := min(maxBufferChunk, total-off)
 		addr := base + off
 		req := Request{cmdGetBuffer, byte(addr >> 8), byte(addr), byte(n)}
-		reply, err := d.exchange(ctx, req, 3)
+		reply, err := d.exchange(ctx, req)
 		if err != nil {
 			return nil, fmt.Errorf("via: read layer %d at byte offset %d: %w", layer, addr, err)
 		}
@@ -171,7 +185,7 @@ func (d *Device) SetKeycode(ctx context.Context, layer, row, col int, keycode ui
 		return fmt.Errorf("via: key (%d,%d) outside the %dx%d matrix", row, col, layout.Rows, layout.Cols)
 	}
 	req := Request{cmdSetKeycode, byte(layer), byte(row), byte(col), byte(keycode >> 8), byte(keycode)}
-	if _, err := d.exchange(ctx, req, 5); err != nil {
+	if _, err := d.exchange(ctx, req); err != nil {
 		return fmt.Errorf("via: set layer %d key (%d,%d) to %#04x: %w", layer, row, col, keycode, err)
 	}
 	return nil

@@ -29,9 +29,9 @@ const (
 // Presets lists the preset names Preset accepts, in display order.
 var Presets = []string{"drums", "chromatic", "scale", "push", "liveloops"}
 
-// drumNotes is the FingerDrum Labo layout, top row first. The centre 8x8 follows the MIDI Fighter 64:
+// drumNotes is the FingerDrum Labo layout, top row first. The bottom-left 8x8 follows the MIDI Fighter 64:
 // each 4x4 block is 16 contiguous notes, one Ableton Drum Rack page (36-51 / 52-67 / 68-83 / 84-99).
-// The two outer columns hold notes 16-35, and the two top rows hold notes 100-115.
+// The two right-hand columns hold notes 16-35, and the two top rows hold notes 100-115.
 var drumNotes = [Rows][Cols]int{
 	{104, 105, 106, 107, 112, 113, 114, 115, 35, 33},
 	{100, 101, 102, 103, 108, 109, 110, 111, 34, 32},
@@ -133,8 +133,9 @@ func Scale(root int, intervals []int, octave int, rowStep int) (Layout, error) {
 	if len(intervals) == 0 {
 		return Layout{}, fmt.Errorf("layout: scale has no intervals")
 	}
-	if rowStep < 0 {
-		return Layout{}, fmt.Errorf("layout: row step %d must be 0 (one octave) or more", rowStep)
+	// A step beyond MaxNote empties every row but the bottom one, and a huge one overflows.
+	if rowStep < 0 || rowStep > MaxNote {
+		return Layout{}, fmt.Errorf("layout: row step %d out of range: 0 (one octave) to %d", rowStep, MaxNote)
 	}
 	lowest, err := lowestNote(root, octave)
 	if err != nil {
