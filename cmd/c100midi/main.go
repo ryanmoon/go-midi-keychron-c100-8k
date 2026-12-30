@@ -26,7 +26,7 @@ USAGE
                                         write presets to layers 0,1,2... in order
 
 PRESETS
-  drums       FingerDrum Labo layout (MIDI Fighter 64 centre, Drum Rack pages)
+  drums       FingerDrum Labo layout (MIDI Fighter 64 bottom-left, Drum Rack pages)
   chromatic   semitones rising from the bottom-left pad
   scale       one scale across the board (see -root -scale -octave -step)
   push        Ableton Push's melodic grid (see -push-* flags). The bottom-left 8x8
@@ -40,12 +40,13 @@ WRITE FLAGS
   -octave N     octave of the bottom-left pad, Logic naming (C3 = middle C) (default 1)
   -step N|oct   scale layout only: scale degrees per row up, or "oct"      (default 3)
   -push-layout  push only: 4ths | 3rds | sequent                           (default 4ths)
-  -push-horizontal  push only: turn the grid 90 degrees (rows advance by the offset)
+  -push-horizontal  push only: turn the grid 90 degrees (columns advance by the offset)
   -push-chromatic   push only: every semitone instead of folding to the scale
   -n            dry run: print the layouts and touch nothing
 
-With several presets, the top four pads of the right-hand column become layer
-switches on every layer: the topmost selects layer 0, the next layer 1, and so on.
+With several presets, pads at the top of the right-hand column become layer
+switches on every layer, one per preset: the topmost selects layer 0, the next
+layer 1, and so on.
 
 Close Keychron Launcher before writing.
 `

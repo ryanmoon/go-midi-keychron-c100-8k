@@ -1,7 +1,7 @@
 #pragma once
 
-/* Advanced MIDI gives midi_send_noteon/noteoff with arbitrary note numbers.
- * Without it you only get QMK's two-octave MI_* keycodes. */
+/* Advanced MIDI adds handling for QMK's MI_* keycodes. The pads send their notes with
+ * midi_send_noteon/noteoff and do not depend on it. */
 #define MIDI_ADVANCED
 
 /* Do NOT override DEBOUNCE here. Keychron uses its own debounce implementation

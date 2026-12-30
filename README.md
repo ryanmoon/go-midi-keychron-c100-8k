@@ -28,8 +28,8 @@ build/c100midi write drums,liveloops
 # SCALE LAYOUT: D dorian, bottom-left pad at D1, one octave per row
 build/c100midi write -root D -scale dorian -octave 1 -step oct scale
 
-# ABLETON PUSH GRID: D minor, thirds, every semitone
-build/c100midi write -root D -scale minor -push-layout 3rds -push-chromatic push
+# ABLETON PUSH GRID: rooted on D, thirds, every semitone (no scale: every note is there)
+build/c100midi write -root D -push-layout 3rds -push-chromatic push
 ```
 
 Writes verify themselves: each layer is read back and compared. Only keys that differ are
@@ -39,7 +39,7 @@ written, which spares the pad's EEPROM.
 
 | Preset      | What it is                                                                  |
 | ----------- | --------------------------------------------------------------------------- |
-| `drums`     | FingerDrum Labo layout. Centre 8x8 = MIDI Fighter 64, 4x4 = Drum Rack page. |
+| `drums`     | FingerDrum Labo layout. Bottom-left 8x8 = MF64, 4x4 = Drum Rack page.      |
 | `chromatic` | Semitones from the bottom-left pad (note 24), rising left to right, then up |
 | `scale`     | One scale across the board. Same finger shape sounds the same everywhere.   |
 | `push`      | Ableton Push's melodic grid (below).                                        |
@@ -70,11 +70,12 @@ build/c100midi write push        # Push's startup state: C major, C1 bottom-left
 Row offset per layout: 4ths = 3 scale degrees (5 semitones chromatic), 3rds = 2 degrees (4
 semitones), sequent = 8 degrees (8 semitones). Not offered: Push's Fixed mode.
 
-`-push-layout sequent` In Key spans about nine octaves. From octave 1 the top rows pass note 127
-and stay empty. Start lower, for example `-octave -1`.
+`-push-layout sequent` In Key spans about nine octaves across the 8x8 and more than eleven across
+the whole pad, so from octave 1 the top rows pass note 127 and stay empty. `-octave -1` brings the
+whole 8x8 back; some outer pads stay empty.
 
 DRUMS: Push's 64-pad drum layout is four 4x4 quadrants starting on C1, E2, G#3 and C5, notes 36,
-52, 68, 84. That is the `drums` preset's centre 8x8.
+52, 68, 84. That is the `drums` preset's bottom-left 8x8.
 
 ## ON-DEVICE LAYERS
 
@@ -83,7 +84,7 @@ build/c100midi write drums,liveloops,scale
 ```
 
 - Preset N goes to layer N. The pad stores four layers.
-- The top four pads of the right-hand column become layer switches on EVERY layer:
+- Pads at the top of the right-hand column become layer switches on EVERY layer, one per preset:
   topmost = layer 0, next = layer 1, and so on. They replace whatever preset note was there.
 - A single preset gets no switches.
 - Empty pads (`--`) are KC_NO: silent. Layers you never wrote are KC_TRNS (`TRNS`): they
@@ -115,9 +116,9 @@ MainStage splits by key range, set per channel strip (Layer Editor: Low Key / Hi
 
 | Pads                  | Notes   | Use                                       |
 | --------------------- | ------- | ----------------------------------------- |
-| Centre 8x8, 4 blocks  | 36-99   | One instrument per 4x4: 36-51, 52-67, ... |
+| Bottom-left 8x8       | 36-99   | One instrument per 4x4: 36-51, 52-67, ... |
 | Top two rows          | 100-115 | Extra instruments or one-shots            |
-| Two outer columns     | 16-35   | Controls: patch next/prev, panic          |
+| Two right columns     | 16-35   | Controls: patch next/prev, panic          |
 
 Keep control notes OUTSIDE every instrument's key range, or they will also play sound. The
 firmware is fixed to MIDI channel 1.
@@ -126,7 +127,7 @@ firmware is fixed to MIDI channel 1.
 
 The pad cannot tell the host which layer is active, so the pad shows it itself. `firmware/` holds
 a QMK keymap, `midi_layers`: FingerDrum's `midi` keymap, unchanged, plus an indicator on the
-TOP-RIGHT pad. That pad is also the switch to layer 0.
+TOP-RIGHT pad. Once two or more presets are written, that pad is also the switch to layer 0.
 
 ```
 layer change -> N white flashes (N = layer number from 1) -> solid layer colour

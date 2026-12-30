@@ -21,8 +21,8 @@
  *    40  41  42  43 |  72  73  74  75 |  21  17
  *    36  37  38  39 |  68  69  70  71 |  20  16
  *
- * Unlike the userspace bridge this replaces, there is no six-key limit here:
- * these are MIDI notes, not HID keyboard usages, so every pad can be held at once.
+ * There is no six-key limit: these are MIDI notes, not HID keyboard usages, so
+ * every pad can be held at once.
  */
 
 #include QMK_KEYBOARD_H
@@ -124,7 +124,7 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
  * The top-right pad (row 0, column 9) shows the active layer: white flashes on a change, one per
  * layer number, then that layer's colour. Timing lives in layer_indicator.h.
  *
- * The pad is also the key that switches to layer 0, so it is always where you look.
+ * Once c100midi has written two or more presets, the pad also switches to layer 0.
  * It is drawn by the RGB matrix, so RGB must be on, and it follows the RGB brightness setting. */
 #ifdef RGB_MATRIX_ENABLE
 
@@ -187,7 +187,7 @@ bool rgb_matrix_indicators_advanced_user(uint8_t led_min, uint8_t led_max) {
 
     uint8_t brightness = rgb_matrix_get_val();
     rgb_matrix_set_color(index, layer_indicator_scale(r, brightness), layer_indicator_scale(g, brightness), layer_indicator_scale(b, brightness));
-    return true; /* let the keyboard-level callback run too */
+    return true;
 }
 
 #endif /* RGB_MATRIX_ENABLE */
