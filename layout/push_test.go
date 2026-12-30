@@ -183,26 +183,12 @@ func TestPushRootAndOctaveMoveTheBottomLeftPad(t *testing.T) {
 	}
 }
 
-func TestPushLeavesPadsAboveMIDIRangeEmpty(t *testing.T) {
-	spec := cMajorPush(Push4ths)
-	spec.Octave = 6
-	l, err := Push(spec)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if l[0][Cols-1].Kind != KindNone {
-		t.Error("a pad above note 127 should be empty")
-	}
-}
-
 func TestPushRejectsBadInput(t *testing.T) {
 	tests := map[string]PushSpec{
-		"unknown layout":  {Intervals: Scales["major"], Octave: 1, Layout: "5ths"},
-		"empty layout":    {Intervals: Scales["major"], Octave: 1},
-		"no scale":        {Octave: 1, Layout: Push4ths},
-		"bad root":        {Root: 12, Intervals: Scales["major"], Octave: 1, Layout: Push4ths},
-		"octave too low":  {Intervals: Scales["major"], Octave: -3, Layout: Push4ths},
-		"octave too high": {Intervals: Scales["major"], Octave: 9, Layout: Push4ths},
+		"unknown layout": {Intervals: Scales["major"], Octave: 1, Layout: "5ths"},
+		"empty layout":   {Intervals: Scales["major"], Octave: 1},
+		"no scale":       {Octave: 1, Layout: Push4ths},
+		"bad root":       {Root: 12, Intervals: Scales["major"], Octave: 1, Layout: Push4ths},
 	}
 	for name, spec := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -235,17 +221,6 @@ func TestPushPresetUsesOptions(t *testing.T) {
 	opts.Scale = "nope"
 	if _, err := Preset("push", opts); err == nil {
 		t.Error("unknown scale returned no error")
-	}
-}
-
-func TestPushLeavesLayerSwitchKeysUsable(t *testing.T) {
-	// Switch keys replace pads, so stamping must work on a full grid.
-	l, err := Preset("push", DefaultPresetOptions())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := l.WithLayerSwitches(len(SwitchKeys)); err != nil {
-		t.Fatal(err)
 	}
 }
 

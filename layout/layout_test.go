@@ -3,7 +3,6 @@
 package layout
 
 import (
-	"slices"
 	"strings"
 	"testing"
 )
@@ -134,19 +133,6 @@ func TestWithLayerSwitchesRejectsBadCounts(t *testing.T) {
 		if _, err := Drums().WithLayerSwitches(n); err == nil {
 			t.Errorf("WithLayerSwitches(%d) returned no error", n)
 		}
-	}
-}
-
-func TestDuplicates(t *testing.T) {
-	var l Layout
-	l[0][0] = Note(40)
-	l[5][5] = Note(40)
-	l[9][9] = Note(41)
-	if got, want := l.Duplicates(), []int{40}; !slices.Equal(got, want) {
-		t.Errorf("Duplicates() = %v, want %v", got, want)
-	}
-	if got := Drums().Duplicates(); len(got) != 0 {
-		t.Errorf("Drums().Duplicates() = %v, want none", got)
 	}
 }
 

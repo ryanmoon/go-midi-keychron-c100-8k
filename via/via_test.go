@@ -16,7 +16,6 @@ import (
 type fakePad struct {
 	keymap      []byte // layers * KeyCount * 2 bytes, big-endian keycodes
 	layers      int
-	version     uint16
 	setCalls    int
 	dropWrites  bool // accept set-keycode but store nothing, like a pad that lost the write
 	staleReply  bool // answer every request with the previous reply
@@ -28,9 +27,8 @@ type fakePad struct {
 
 func newFakePad(layers int) *fakePad {
 	return &fakePad{
-		keymap:  make([]byte, layers*layout.KeyCount*bytesPerKeycode),
-		layers:  layers,
-		version: 12,
+		keymap: make([]byte, layers*layout.KeyCount*bytesPerKeycode),
+		layers: layers,
 	}
 }
 
@@ -54,7 +52,7 @@ func (p *fakePad) Exchange(_ context.Context, req Request) (Reply, error) {
 	reply := Reply(req) // VIA firmware answers in place: the reply starts as a copy of the request
 	switch req[0] {
 	case cmdProtocolVersion:
-		reply[1], reply[2] = byte(p.version>>8), byte(p.version)
+		reply[1], reply[2] = 0, 12
 	case cmdLayerCount:
 		if p.noLayerCmd {
 			reply[0] = cmdUnhandled

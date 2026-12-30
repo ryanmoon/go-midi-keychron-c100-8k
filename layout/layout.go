@@ -152,25 +152,6 @@ func (l Layout) WithLayerSwitches(count int) (Layout, error) {
 	return l, nil
 }
 
-// Duplicates returns the notes that appear on more than one pad.
-func (l Layout) Duplicates() []int {
-	seen := map[uint16]int{}
-	for r := range Rows {
-		for c := range Cols {
-			if p := l[r][c]; p.Kind == KindNote {
-				seen[p.Value]++
-			}
-		}
-	}
-	var dups []int
-	for note := range MaxNote + 1 {
-		if seen[uint16(note)] > 1 {
-			dups = append(dups, note)
-		}
-	}
-	return dups
-}
-
 // String draws the layout as a grid, top row first: note numbers, "--" for empty, "Ln" for layer
 // switches and "????" plus the keycode in hex for anything unrecognized.
 func (l Layout) String() string {

@@ -126,7 +126,7 @@ firmware is fixed to MIDI channel 1.
 ## FIRMWARE: LAYER INDICATOR
 
 The pad cannot tell the host which layer is active, so the pad shows it itself. `firmware/` holds
-a QMK keymap, `midi_layers`: FingerDrum's `midi` keymap, unchanged, plus an indicator on the
+a QMK keymap, `midi_layers`: FingerDrum's `midi` keymap plus an indicator on the
 TOP-RIGHT pad. Once two or more presets are written, that pad is also the switch to layer 0.
 
 ```

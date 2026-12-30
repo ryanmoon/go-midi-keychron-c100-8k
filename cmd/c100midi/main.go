@@ -101,17 +101,14 @@ func runInfo(ctx context.Context, out io.Writer) (err error) {
 	if err != nil {
 		return err
 	}
-	if len(paths) == 0 {
-		return errors.New("no C100 8K found: check it is plugged in over USB and not in bootloader mode")
-	}
-	if _, err := fmt.Fprintf(out, "pads found: %d\n  %s\n", len(paths), strings.Join(paths, "\n  ")); err != nil {
-		return err
-	}
 	dev, err := via.Open()
 	if err != nil {
 		return err
 	}
 	defer closeInto(&err, dev)
+	if _, err := fmt.Fprintf(out, "pads found: %d\n  %s\n", len(paths), strings.Join(paths, "\n  ")); err != nil {
+		return err
+	}
 	version, err := dev.ProtocolVersion(ctx)
 	if err != nil {
 		return err
@@ -152,11 +149,12 @@ func runRead(ctx context.Context, args []string, out io.Writer) (err error) {
 
 func runWrite(ctx context.Context, args []string, out io.Writer) (err error) {
 	fs := flag.NewFlagSet("write", flag.ContinueOnError)
+	def := layout.DefaultPresetOptions()
 	rootName := fs.String("root", "C", "scale root note")
-	scale := fs.String("scale", "major", "scale name")
-	octave := fs.Int("octave", 1, "octave of the bottom-left pad")
-	stepText := fs.String("step", "3", `scale degrees per row, or "oct"`)
-	pushLayout := fs.String("push-layout", string(layout.Push4ths), "push row offset: 4ths, 3rds, sequent")
+	scale := fs.String("scale", def.Scale, "scale name")
+	octave := fs.Int("octave", def.Octave, "octave of the bottom-left pad")
+	stepText := fs.String("step", strconv.Itoa(def.RowStep), `scale degrees per row, or "oct"`)
+	pushLayout := fs.String("push-layout", string(def.PushLayout), "push row offset: 4ths, 3rds, sequent")
 	pushHorizontal := fs.Bool("push-horizontal", false, "push: turn the grid 90 degrees")
 	pushChromatic := fs.Bool("push-chromatic", false, "push: play every semitone")
 	dryRun := fs.Bool("n", false, "print layouts without writing")

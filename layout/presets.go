@@ -4,8 +4,8 @@ package layout
 
 import (
 	"fmt"
+	"maps"
 	"slices"
-	"sort"
 )
 
 // Live Loops note assignments. Logic maps controllers by Learn, so the numbers only need to be
@@ -112,12 +112,7 @@ var Scales = map[string][]int{
 
 // ScaleNames returns the names in Scales, sorted.
 func ScaleNames() []string {
-	names := make([]string, 0, len(Scales))
-	for name := range Scales {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-	return names
+	return slices.Sorted(maps.Keys(Scales))
 }
 
 // OctaveStep, passed as rowStep to Scale, makes each row one octave above the last, so the left
@@ -222,6 +217,6 @@ func Preset(name string, opts PresetOptions) (Layout, error) {
 			Layout: opts.PushLayout, Horizontal: opts.PushHorizontal, Chromatic: opts.PushChromatic,
 		})
 	default:
-		return Layout{}, fmt.Errorf("layout: unknown preset %q (choose from %v)", name, slices.Clone(Presets))
+		return Layout{}, fmt.Errorf("layout: unknown preset %q (choose from %v)", name, Presets)
 	}
 }
