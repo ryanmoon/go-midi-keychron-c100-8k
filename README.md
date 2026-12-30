@@ -171,7 +171,7 @@ repeated at will; the bootloader lives in a protected region. To return to stock
 `c100_8k_STOCK.bin`.
 
 STATUS: flashed onto a real pad; VIA reads and writes work on it. Compiles and links; the hooks are
-confirmed present and called (symbol check). The LED behaviour is NOT YET confirmed by eye. The keymap is derived from FingerDrum Labo's GPL-2.0 firmware; `firmware/LICENSE`
+confirmed present and called (symbol check). Layer 0 shows solid green and a layer switch works on the pad. The keymap is derived from FingerDrum Labo's GPL-2.0 firmware; `firmware/LICENSE`
 applies to it.
 
 ## DEVELOPMENT
@@ -188,15 +188,15 @@ cmd/c100midi/   CLI
 ```
 
 PROTOCOL. VERIFIED on a real pad: protocol version (12), layer count (4), keymap reads and writes
-(written layers read back identical), note keycodes. NOT YET VERIFIED on hardware: the layer-switch
-keycode actually switching layers.
+(written layers read back identical), note keycodes, and the layer-switch keycode (`QK_TO`) switching
+layers on the pad.
 
 - HID interface: VID `0x3434`, PID `0x042C`, usage page `0xFF60`, usage `0x61`. 32-byte reports.
 - Read keymap: `[0x12, offHi, offLo, n<=28]` -> reply data at `[4:4+n]`. Big-endian u16 per key,
   row-major, 200 bytes per layer.
 - Write one key: `[0x05, layer, row, col, kcHi, kcLo]`.
-- Pad keycode: `0x7E40 + note`. Layer switch: `0x5200 + layer` (QMK `QK_TO`, from QMK's
-  keycode table, not yet confirmed on this firmware).
+- Pad keycode: `0x7E40 + note`. Layer switch: `0x5200 + layer` (QMK `QK_TO`; confirmed on this
+  firmware).
 - The raw interface is shared. Keychron's tools send commands `0xA0` and up on it, and on macOS
   every client sees every report. The transport skips reports for other commands.
 - The `via` package exposes keymap commands only. No bootloader jump, no EEPROM reset.
