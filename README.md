@@ -170,8 +170,8 @@ build/c100midi write drums,push,liveloops
 repeated at will; the bootloader lives in a protected region. To return to stock, flash FingerDrum's
 `c100_8k_STOCK.bin`.
 
-STATUS: compiles and links; the hooks are confirmed present and called (symbol check). NOT YET
-tested on the pad. The keymap is derived from FingerDrum Labo's GPL-2.0 firmware; `firmware/LICENSE`
+STATUS: flashed onto a real pad; VIA reads and writes work on it. Compiles and links; the hooks are
+confirmed present and called (symbol check). The LED behaviour is NOT YET confirmed by eye. The keymap is derived from FingerDrum Labo's GPL-2.0 firmware; `firmware/LICENSE`
 applies to it.
 
 ## DEVELOPMENT
@@ -187,8 +187,9 @@ via/      VIA raw-HID client; Transport interface; pure-Go HID backend
 cmd/c100midi/   CLI
 ```
 
-PROTOCOL. VERIFIED on a real pad: protocol version (12), layer count (4), keymap reads, note
-keycodes. NOT YET VERIFIED on hardware: writes, and the layer-switch keycode.
+PROTOCOL. VERIFIED on a real pad: protocol version (12), layer count (4), keymap reads and writes
+(written layers read back identical), note keycodes. NOT YET VERIFIED on hardware: the layer-switch
+keycode actually switching layers.
 
 - HID interface: VID `0x3434`, PID `0x042C`, usage page `0xFF60`, usage `0x61`. 32-byte reports.
 - Read keymap: `[0x12, offHi, offLo, n<=28]` -> reply data at `[4:4+n]`. Big-endian u16 per key,
