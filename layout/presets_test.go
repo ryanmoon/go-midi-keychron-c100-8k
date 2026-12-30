@@ -35,7 +35,7 @@ func TestDrumsCoversNotes16To115Once(t *testing.T) {
 
 func TestDrumsBlocksAreDrumRackPages(t *testing.T) {
 	d := Drums()
-	// Each 4x4 block of the centre 8x8 must hold exactly the 16 notes of one Drum Rack page.
+	// Each 4x4 block of the bottom-left 8x8 must hold exactly the 16 notes of one Drum Rack page.
 	blocks := []struct {
 		name       string
 		row0, col0 int
