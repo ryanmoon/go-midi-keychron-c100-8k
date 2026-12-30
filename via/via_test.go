@@ -4,6 +4,7 @@ package via
 
 import (
 	"context"
+	"encoding/binary"
 	"errors"
 	"slices"
 	"strings"
@@ -16,6 +17,7 @@ import (
 type fakePad struct {
 	keymap      []byte // layers * KeyCount * 2 bytes, big-endian keycodes
 	layers      int
+	firmware    uint32 // answer to the firmware-version query
 	setCalls    int
 	dropWrites  bool // accept set-keycode but store nothing, like a pad that lost the write
 	staleReply  bool // answer every request with the previous reply
@@ -53,6 +55,12 @@ func (p *fakePad) Exchange(_ context.Context, req Request) (Reply, error) {
 	switch req[0] {
 	case cmdProtocolVersion:
 		reply[1], reply[2] = 0, 12
+	case cmdGetKeyboardValue:
+		if req[1] != valueFirmwareVersion {
+			reply[0] = cmdUnhandled
+			break
+		}
+		binary.BigEndian.PutUint32(reply[2:6], p.firmware)
 	case cmdLayerCount:
 		if p.noLayerCmd {
 			reply[0] = cmdUnhandled
@@ -244,5 +252,25 @@ func TestTransportErrorsKeepContext(t *testing.T) {
 	_, err := NewDevice(pad).ReadLayer(t.Context(), 0)
 	if err == nil || !strings.Contains(err.Error(), "usb gone") {
 		t.Fatalf("err = %v, want the transport error wrapped", err)
+	}
+}
+
+func TestFirmwareVersionIsBigEndian(t *testing.T) {
+	pad := newFakePad(4)
+	pad.firmware = 0x4D4C0102
+	got, err := NewDevice(pad).FirmwareVersion(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != 0x4D4C0102 {
+		t.Errorf("FirmwareVersion() = %#08x, want 0x4d4c0102", got)
+	}
+}
+
+func TestFirmwareVersionReportsTransportFailure(t *testing.T) {
+	pad := newFakePad(4)
+	pad.exchangeErr = errors.New("unplugged")
+	if _, err := NewDevice(pad).FirmwareVersion(context.Background()); !errors.Is(err, pad.exchangeErr) {
+		t.Errorf("FirmwareVersion() error = %v, want it to wrap %v", err, pad.exchangeErr)
 	}
 }

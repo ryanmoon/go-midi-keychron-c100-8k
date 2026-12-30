@@ -20,7 +20,7 @@ import (
 const usage = `c100midi - note layouts for a Keychron C100 8K running MIDI firmware
 
 USAGE
-  c100midi info                         show pad, protocol version, layer count
+  c100midi info                         show pad, firmware, protocol version, layer count
   c100midi read  [-layer N]             print what a layer holds right now
   c100midi write [flags] PRESET[,PRESET...]
                                         write presets to layers 0,1,2... in order
@@ -96,6 +96,18 @@ func closeInto(err *error, dev *via.Device) {
 	}
 }
 
+// midiLayersID is the top half of the version number the midi_layers keymap reports ("ML");
+// the bottom half is its revision. The keymap's config.h declares the whole number.
+const midiLayersID = 0x4D4C
+
+// firmwareName describes the firmware behind a VIA firmware version.
+func firmwareName(version uint32) string {
+	if version>>16 == midiLayersID {
+		return fmt.Sprintf("midi_layers revision %d", version&0xFFFF)
+	}
+	return fmt.Sprintf("unidentified (version %#08x)", version)
+}
+
 func runInfo(ctx context.Context, out io.Writer) (err error) {
 	paths, err := via.Paths()
 	if err != nil {
@@ -109,6 +121,10 @@ func runInfo(ctx context.Context, out io.Writer) (err error) {
 	if _, err := fmt.Fprintf(out, "pads found: %d\n  %s\n", len(paths), strings.Join(paths, "\n  ")); err != nil {
 		return err
 	}
+	firmware, err := dev.FirmwareVersion(ctx)
+	if err != nil {
+		return err
+	}
 	version, err := dev.ProtocolVersion(ctx)
 	if err != nil {
 		return err
@@ -117,7 +133,7 @@ func runInfo(ctx context.Context, out io.Writer) (err error) {
 	if err != nil {
 		return err
 	}
-	_, err = fmt.Fprintf(out, "VIA protocol: %d\nlayers: %d\n", version, layers)
+	_, err = fmt.Fprintf(out, "firmware: %s\nVIA protocol: %d\nlayers: %d\n", firmwareName(firmware), version, layers)
 	return err
 }
 

@@ -5,6 +5,7 @@ package via
 import (
 	"bytes"
 	"context"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"time"
@@ -27,10 +28,14 @@ const (
 
 // VIA command IDs.
 const (
-	cmdProtocolVersion byte = 0x01
-	cmdSetKeycode      byte = 0x05
-	cmdLayerCount      byte = 0x11
-	cmdGetBuffer       byte = 0x12
+	cmdProtocolVersion  byte = 0x01
+	cmdGetKeyboardValue byte = 0x02
+	cmdSetKeycode       byte = 0x05
+	cmdLayerCount       byte = 0x11
+	cmdGetBuffer        byte = 0x12
+
+	// valueFirmwareVersion selects the firmware-version value of cmdGetKeyboardValue.
+	valueFirmwareVersion byte = 0x04
 
 	// cmdUnhandled is what firmware puts in byte 0 of a reply to a command it does not implement.
 	cmdUnhandled byte = 0xFF
@@ -79,6 +84,8 @@ func (d *Device) Close() error {
 // echoLen is how many bytes after the command the firmware repeats back in its reply.
 func echoLen(cmd byte) int {
 	switch cmd {
+	case cmdGetKeyboardValue:
+		return 1 // value ID
 	case cmdGetBuffer:
 		return 3 // offset (2) and length
 	case cmdSetKeycode:
@@ -120,6 +127,16 @@ func (d *Device) ProtocolVersion(ctx context.Context) (uint16, error) {
 		return 0, fmt.Errorf("via: read protocol version: %w", err)
 	}
 	return uint16(reply[1])<<8 | uint16(reply[2]), nil
+}
+
+// FirmwareVersion returns the number the firmware was built with (QMK's VIA_FIRMWARE_VERSION).
+// Firmware that does not set one reports 0.
+func (d *Device) FirmwareVersion(ctx context.Context) (uint32, error) {
+	reply, err := d.exchange(ctx, Request{cmdGetKeyboardValue, valueFirmwareVersion})
+	if err != nil {
+		return 0, fmt.Errorf("via: read firmware version: %w", err)
+	}
+	return binary.BigEndian.Uint32(reply[2:6]), nil
 }
 
 // LayerCount returns how many keymap layers the firmware stores.

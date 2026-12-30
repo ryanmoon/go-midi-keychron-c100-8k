@@ -16,7 +16,7 @@ PURE-GO NOTE LAYOUTS FOR A KEYCHRON C100 8K RUNNING MIDI FIRMWARE.
 ```bash
 make go-binaries-build            # vet + lint + test + build into build/
 
-build/c100midi info               # pad, VIA protocol version, layer count
+build/c100midi info               # pad, firmware, VIA protocol version, layer count
 build/c100midi read -layer 0      # print what a layer holds right now
 
 # ALWAYS PREVIEW FIRST: -n prints the layouts and touches nothing
@@ -140,6 +140,10 @@ layer change -> N white flashes (N = layer number from 1) -> solid layer colour
 
 Flash count and colour are separate cues; either one identifies the layer. Brightness follows the
 RGB brightness setting. RGB must be ON: the indicator is drawn by the RGB matrix.
+
+`c100midi info` names the firmware on the pad: `midi_layers revision N`, or `unidentified` for
+anything that does not set an ID, including FingerDrum's builds and `midi_layers` builds without
+`VIA_FIRMWARE_VERSION` in `config.h`.
 
 ```bash
 make firmware-logic-test          # host unit tests for the flash timing; no QMK needed

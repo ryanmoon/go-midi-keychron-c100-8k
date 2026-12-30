@@ -4,6 +4,9 @@ package main
 
 import (
 	"bytes"
+	"os"
+	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -151,5 +154,38 @@ func TestDryRunPushHonorsItsFlags(t *testing.T) {
 		if dryRun(t, flags...) == def {
 			t.Errorf("%v changed nothing", flags)
 		}
+	}
+}
+
+func TestFirmwareName(t *testing.T) {
+	cases := map[uint32]string{
+		0x4D4C0001: "midi_layers revision 1",
+		0x4D4C0012: "midi_layers revision 18",
+		0x00000000: "unidentified (version 0x00000000)",
+		0x12340001: "unidentified (version 0x12340001)",
+	}
+	for version, want := range cases {
+		if got := firmwareName(version); got != want {
+			t.Errorf("firmwareName(%#08x) = %q, want %q", version, got, want)
+		}
+	}
+}
+
+// The ID is declared twice, in C and in Go. This catches them drifting apart.
+func TestFirmwareNameRecognisesTheKeymapsID(t *testing.T) {
+	config, err := os.ReadFile("../../firmware/keyboards/keychron/c100_8k/keymaps/midi_layers/config.h")
+	if err != nil {
+		t.Fatal(err)
+	}
+	match := regexp.MustCompile(`(?m)^#define VIA_FIRMWARE_VERSION (0x[0-9A-Fa-f]{8})$`).FindSubmatch(config)
+	if match == nil {
+		t.Fatal("config.h does not define VIA_FIRMWARE_VERSION as an 8-digit hex number")
+	}
+	version, err := strconv.ParseUint(string(match[1]), 0, 32)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := firmwareName(uint32(version)); !strings.HasPrefix(got, "midi_layers ") {
+		t.Errorf("firmwareName(%#08x) = %q, want a midi_layers build", version, got)
 	}
 }
