@@ -20,11 +20,6 @@ export CGO_ENABLED := 0
 help: ## Show this help
 	@awk 'BEGIN {FS = ":.*?## "} /^[a-zA-Z0-9_-]+:.*?## / {printf "  %-22s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
-.PHONY: go-code-vet
-go-code-vet: ## Run go vet
-	@echo "vetting..."
-	@$(GO) vet ./...
-
 .PHONY: go-code-lint
 go-code-lint: ## Run golangci-lint
 	@echo "linting..."
@@ -35,8 +30,9 @@ go-tests-run: ## Run all unit tests (no hardware needed)
 	@echo "testing..."
 	@$(GO) test ./...
 
+# There is no separate vet step: golangci-lint runs the govet analyzers itself.
 .PHONY: go-binaries-build
-go-binaries-build: go-code-vet go-code-lint go-tests-run ## Build c100midi into build/
+go-binaries-build: go-code-lint go-tests-run ## Build c100midi into build/
 	@echo "building $(BINARY)..."
 	@mkdir -p $(BUILD_DIR)
 	@$(GO) build -o $(BINARY) ./cmd/c100midi
