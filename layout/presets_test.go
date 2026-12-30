@@ -128,7 +128,7 @@ func TestScaleOctaveStepPutsRootInLeftColumn(t *testing.T) {
 		for r := range Rows {
 			want := 12*(1+2) + 7 + 12*(Rows-1-r)
 			if want > MaxNote {
-				break
+				continue
 			}
 			if got := l[r][0]; got != Note(want) {
 				t.Errorf("%s row %d col 0 = %+v, want note %d (the root)", name, r, got, want)

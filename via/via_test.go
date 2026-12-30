@@ -20,6 +20,7 @@ type fakePad struct {
 	setCalls    int
 	dropWrites  bool // accept set-keycode but store nothing, like a pad that lost the write
 	staleReply  bool // answer every request with the previous reply
+	wrongEcho   bool // echo a different get-buffer offset, as if answering another request
 	noLayerCmd  bool // answer the layer-count command as unhandled
 	lastReply   Reply
 	exchangeErr error
@@ -64,6 +65,9 @@ func (p *fakePad) Exchange(_ context.Context, req Request) (Reply, error) {
 		off := int(req[1])<<8 | int(req[2])
 		n := int(req[3])
 		copy(reply[4:], p.keymap[off:off+n])
+		if p.wrongEcho {
+			reply[2]++
+		}
 	case cmdSetKeycode:
 		if !p.dropWrites {
 			p.set(int(req[1]), int(req[2]), int(req[3]), uint16(req[4])<<8|uint16(req[5]))
@@ -92,8 +96,11 @@ func TestProtocolVersionAndLayerCount(t *testing.T) {
 
 func TestReadLayerDecodesBigEndianAcrossChunks(t *testing.T) {
 	pad := newFakePad(2)
-	// Keys at both ends and either side of every 28-byte chunk boundary.
-	marks := map[int]uint16{0: 0x7E40, 13: 0x7E41, 14: 0x7E42, 15: 0x1234, 99: 0xABCD}
+	// Keys at both ends and either side of every 28-byte (14-key) chunk boundary.
+	marks := map[int]uint16{0: 0x7E40, 99: 0xABCD}
+	for first := 14; first < layout.KeyCount; first += 14 {
+		marks[first-1], marks[first] = uint16(0x1000+first-1), uint16(0x1000+first)
+	}
 	for i, kc := range marks {
 		pad.set(1, i/layout.Cols, i%layout.Cols, kc)
 	}
@@ -219,6 +226,15 @@ func TestStaleReplyIsRejected(t *testing.T) {
 	}
 	pad.staleReply = true // every later answer is the protocol-version reply, whatever was asked
 	_, err := d.LayerCount(t.Context())
+	if err == nil || !strings.Contains(err.Error(), "out-of-sync") {
+		t.Fatalf("err = %v, want an out-of-sync error", err)
+	}
+}
+
+func TestReplyEchoingOtherArgumentsIsRejected(t *testing.T) {
+	pad := newFakePad(1)
+	pad.wrongEcho = true
+	_, err := NewDevice(pad).ReadLayer(t.Context(), 0)
 	if err == nil || !strings.Contains(err.Error(), "out-of-sync") {
 		t.Fatalf("err = %v, want an out-of-sync error", err)
 	}

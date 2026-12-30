@@ -132,19 +132,25 @@ func TestNoArgsPrintsUsage(t *testing.T) {
 }
 
 func TestDryRunPushHonorsItsFlags(t *testing.T) {
-	var vertical, horizontal bytes.Buffer
-	if err := run(t.Context(), []string{"write", "-n", "push"}, &vertical); err != nil {
-		t.Fatal(err)
+	dryRun := func(t *testing.T, flags ...string) string {
+		t.Helper()
+		var out bytes.Buffer
+		args := append(append([]string{"write", "-n"}, flags...), "push")
+		if err := run(t.Context(), args, &out); err != nil {
+			t.Fatal(err)
+		}
+		return out.String()
 	}
-	if err := run(t.Context(), []string{"write", "-n", "-push-horizontal", "-push-chromatic", "-push-layout", "3rds", "push"}, &horizontal); err != nil {
-		t.Fatal(err)
-	}
+
+	def := dryRun(t)
 	// Push's startup grid ends its bottom row with 36 38 40 41 43 45 47 48 50 52 (C major from C1).
-	if !strings.Contains(vertical.String(), "  36   38   40   41   43   45   47   48   50   52") {
-		t.Errorf("default push grid missing the C major bottom row:\n%s", vertical.String())
+	if !strings.Contains(def, "  36   38   40   41   43   45   47   48   50   52") {
+		t.Errorf("default push grid missing the C major bottom row:\n%s", def)
 	}
-	if vertical.String() == horizontal.String() {
-		t.Error("push flags changed nothing")
+	for _, flags := range [][]string{{"-push-horizontal"}, {"-push-chromatic"}, {"-push-layout", "3rds"}} {
+		if dryRun(t, flags...) == def {
+			t.Errorf("%v changed nothing", flags)
+		}
 	}
 }
 
